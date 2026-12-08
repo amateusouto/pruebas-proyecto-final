@@ -64,6 +64,72 @@ El proyecto funciona mediante renderizado en servidor con PHP y PDO, sin framewo
 | `css/style.css` | Hoja de estilos única con variables CSS, diseño responsive y estados visuales para alertas e insignias. |
 | `database/backup/gestion_espacios.sql` | Backup completo de la base de datos con estructura, roles y datos iniciales para levantar el proyecto en local. |
 
+### Funciones de los modelos
+
+Los modelos encapsulan las consultas y operaciones sobre la base de datos. Sus métodos principales son:
+
+#### `UsuarioModel`
+
+| Función | Qué hace |
+| ----- | ----- |
+| `buscarPorEmail($email)` | Busca una cuenta por correo y devuelve sus datos junto con el nombre del rol; devuelve `null` si no existe. |
+| `crear($nombre, $apellidos, $email, $passwordHash, $rol, $comunidadId, $estado)` | Crea una cuenta con el rol indicado y devuelve el ID generado. |
+| `listarEmpresasReparaciones($todas)` | Lista las empresas de reparaciones; opcionalmente incluye todas las cuentas y ordena primero las pendientes. |
+| `listarAdministradoresFinca()` | Lista las cuentas de administradores de finca y el nombre de la finca asociada. |
+| `esEmpresaReparaciones($usuarioId)` | Comprueba si la cuenta existe, tiene el rol de empresa de reparaciones y está activa. |
+| `actualizarComunidadActiva($usuarioId, $comunidadId)` | Cambia la finca activa de un administrador de finca. |
+| `vecinosPendientes($finca)` | Lista las solicitudes pendientes de vecinos de una finca. |
+| `resolverVecino($id, $finca, $aprobar)` | Activa o desactiva la solicitud pendiente de un vecino de esa finca. |
+| `cuentaActiva($id)` | Comprueba si una cuenta está activa. |
+| `actualizarCuenta($id, $rol, $nombre, $apellidos, $email, $estado, $especialidad)` | Actualiza los datos y el estado de una cuenta del rol indicado. |
+| `puedeDesactivar($id, $rol)` | Comprueba si se puede desactivar una empresa sin incidencias abiertas o un administrador sin dejar fincas sin otro administrador activo. |
+| `obtenerIdRol($nombre)` *(privada)* | Busca el ID de un rol por su nombre; genera un error si el rol no existe. |
+
+#### `IncidenciaModel`
+
+| Función | Qué hace |
+| ----- | ----- |
+| `listarFiltradas($filtros, $rol, $comunidadId)` | Lista incidencias aplicando filtros de ID, estado y prioridad, y limita por finca salvo para el administrador global. |
+| `listarDisponibles($busqueda)` | Busca incidencias pendientes y sin empresa asignada por título o ciudad. |
+| `coger($id, $empresa)` | Asigna a una empresa activa una incidencia pendiente que todavía no tenga asignación. |
+| `listarAsignadas($empresaId)` | Lista las incidencias asignadas a una empresa, con datos de finca, espacio y persona que las reportó. |
+| `crear($titulo, $descripcion, $prioridad, $usuarioId, $espacioId)` | Registra una incidencia nueva en estado `Pendiente`. |
+| `buscarParaAsignacion($incidenciaId)` | Obtiene la finca, la empresa asignada y el estado de una incidencia para validar su asignación. |
+| `asignarEmpresa($incidenciaId, $empresaId, $anterior)` | Asigna, cambia o retira la empresa de una incidencia y reinicia los datos de respuesta de la empresa. |
+| `editar($id, $datos, $finca)` | Edita una incidencia no finalizada ni cancelada, manteniéndola dentro de la finca, y reinicia la prioridad validada. |
+| `cancelar($id, $motivo, $finca)` | Cancela una incidencia de la finca y guarda el motivo. |
+| `validarPrioridad($id, $prioridad, $usuarioId)` | Registra la prioridad validada por un administrador vinculado a la finca de la incidencia. |
+| `actualizarRespuesta($incidenciaId, $empresaId, $estado, $descripcion, $presupuesto, $espera)` | Guarda el estado y la respuesta de la empresa; registra la fecha de cierre si se finaliza. |
+| `estaAsignadaA($incidenciaId, $empresaId)` | Comprueba que la incidencia siga asignada a la empresa y no esté cancelada. |
+
+#### `EspacioModel`
+
+| Función | Qué hace |
+| ----- | ----- |
+| `listarParaGestion($comunidadesIds)` | Lista los espacios con su finca, opcionalmente limitados a las fincas indicadas. |
+| `listarParaIncidencia($comunidadId)` | Lista espacios para seleccionar en una incidencia, opcionalmente limitados a una finca. |
+| `obtenerComunidadId($espacioId)` | Devuelve el ID de la finca a la que pertenece un espacio, o `null` si no existe. |
+| `crear($nombre, $tipo, $comunidadId)` | Crea un espacio asociado a una finca. |
+
+#### `ComunidadModel`
+
+| Función | Qué hace |
+| ----- | ----- |
+| `listarIdNombre()` | Lista el ID y el nombre de todas las fincas. |
+| `listarConConteoUsuarios()` | Lista las fincas con sus datos básicos y el número de usuarios asociados. |
+| `listarPorAdministrador($usuarioId)` | Lista las fincas gestionadas por un administrador, con el número de usuarios asociados. |
+| `perteneceAAdministrador($comunidadId, $usuarioId)` | Comprueba si una finca está vinculada al administrador indicado. |
+| `vincularAdministrador($comunidadId, $usuarioId)` | Vincula un administrador a una finca sin duplicar la relación. |
+| `existe($comunidadId)` | Comprueba si existe una finca. |
+| `obtenerPorId($comunidadId)` | Devuelve los datos de una finca o `null` si no existe. |
+| `crear($datos)` | Crea una finca con nombre, dirección, ciudad y código postal, y devuelve su ID. |
+| `actualizar($comunidadId, $datos)` | Actualiza los datos básicos de una finca. |
+| `tieneIncidencias($comunidadId)` | Comprueba si hay incidencias asociadas a espacios de la finca. |
+| `eliminar($comunidadId)` | Elimina una finca y devuelve si se eliminó un registro. |
+| `registrarFincaConAdministrador($datos, $usuarios)` | Registra una finca mediante el alta pública y crea su cuenta de administrador dentro de una transacción. |
+| `crearParaAdministrador($usuarioId, $datos, $usuarios)` | Crea y vincula una finca al administrador, y la establece como activa en una transacción. |
+| `seleccionarParaAdministrador($usuarioId, $comunidadId, $usuarios)` | Comprueba el vínculo, selecciona la finca activa y confirma los cambios en una transacción. |
+
 ### Cómo añadir una nueva acción o pantalla
 
 1. Crea la vista en `views/` incluyendo `_bootstrap.php`, `_header.php` y `_footer.php`, y protege el acceso con `exigirRolesVista([...])`.
